@@ -2165,6 +2165,12 @@ math-field.equation-field::part(content) {
   font-weight: 600;
   color: var(--text-secondary);
 }
+.var-matrix-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .var-matrix-insert-btn {
   font-size: 10.5px;
   font-weight: 600;

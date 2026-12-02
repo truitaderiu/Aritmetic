@@ -44,7 +44,7 @@
     'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan',
     'sinh', 'cosh', 'tanh',
     'ln', 'log', 'lg', 'exp', 'sqrt', 'abs', 'sgn',
-    'det', 'tr', 'trace', 'rang', 'rank', 'inv', 'trans', 'adj', 'Adj', 'cof',
+    'det', 'tr', 'trace', 'rang', 'rank', 'inv', 'trans', 'adj', 'Adj', 'cof', 'op', 'Op',
     'angle', 'proj', 'mcd', 'gcd', 'mcm', 'lcm'
   ]);
 
@@ -621,8 +621,9 @@
   function stripProseAnnotations(s) {
     let out = '';
     let i = 0;
-    // Pila de claus '{' obertes: true si la clau pertany a un subíndex '_{...}' (o està niada dins seu)
+    // Pila de claus '{' obertes: true si la clau pertany a un subíndex '_{...}' o superíndex '^{...}'
     const subBraceStack = [];
+    const supBraceStack = [];
 
     while (i < s.length) {
       if (s[i] === '\\' && i + 1 < s.length && !/[a-zA-Z]/.test(s[i + 1])) {
@@ -636,6 +637,9 @@
         const parentIsSub = subBraceStack.length > 0 && subBraceStack[subBraceStack.length - 1];
         const isDirectSub = prevNonSpace.endsWith('_') && !prevNonSpace.endsWith('\\_');
         subBraceStack.push(parentIsSub || isDirectSub);
+        const parentIsSup = supBraceStack.length > 0 && supBraceStack[supBraceStack.length - 1];
+        const isDirectSup = prevNonSpace.endsWith('^') && !prevNonSpace.endsWith('\\^');
+        supBraceStack.push(parentIsSup || isDirectSup);
         out += '{';
         i++;
         continue;
@@ -643,6 +647,7 @@
 
       if (s[i] === '}') {
         if (subBraceStack.length > 0) subBraceStack.pop();
+        if (supBraceStack.length > 0) supBraceStack.pop();
         out += '}';
         i++;
         continue;
@@ -661,6 +666,9 @@
         const inSubscript =
           (prevNonSpace.endsWith('_') && !prevNonSpace.endsWith('\\_')) ||
           (subBraceStack.length > 0 && subBraceStack[subBraceStack.length - 1]);
+        const inSuperscript =
+          (prevNonSpace.endsWith('^') && !prevNonSpace.endsWith('\\^')) ||
+          (supBraceStack.length > 0 && supBraceStack[supBraceStack.length - 1]);
 
         const br = extractBraced(s, i + matchedTextCmd.length);
         if (inSubscript && br) {
@@ -670,10 +678,25 @@
           continue;
         }
 
-        // Conserva noms d'operadors matemàtics escrits amb \text{...}(...) com \text{rang}(A) o \text{proj}_{\vec{u}}(\vec{a})
+        // Conserva superíndexs matricials com A^{\text{adj}}, A^{\text{adjunta}}, A^{\text{transposada}}
+        if (inSuperscript && br) {
+          const innerTxt = br.content.trim();
+          if (/^(adj|adjunta|cof)$/i.test(innerTxt)) {
+            out += '\\operatornamevar{__adj}';
+            i = br.end;
+            continue;
+          }
+          if (/^(t|trans|transposada|transposta)$/i.test(innerTxt)) {
+            out += '\\operatornamevar{__trans}';
+            i = br.end;
+            continue;
+          }
+        }
+
+        // Conserva noms d'operadors matemàtics escrits amb \text{...}(...) com \text{rang}(A) o \text{Op}(A)
         if (!inSubscript && br) {
           const innerTxt = br.content.trim();
-          if (/^(rang|rank|tr|trace|det|inv|trans|angle|proj|mcd|gcd|mcm|lcm)$/i.test(innerTxt)) {
+          if (/^(rang|rank|tr|trace|det|inv|trans|adj|cof|op|angle|proj|mcd|gcd|mcm|lcm)$/i.test(innerTxt)) {
             let scanPos = br.end;
             while (scanPos < s.length && /\s/.test(s[scanPos])) scanPos++;
             if (s[scanPos] === '_') {
@@ -2515,6 +2538,58 @@
     return makeMatrix(out);
   }
 
+  /**
+   * Genera la matriu de menors 2x2 amb signes (+/-) per ensenyar el càlcul d'Adj(A) en matrius 3x3.
+   */
+  function matCofactorMinorsLatex(m) {
+    const n = m.rows.length;
+    if (n !== 3 || m.rows[0].length !== 3) return null;
+    const fmt = (v) => {
+      const clean = Math.abs(v) < 1e-12 ? 0 : v;
+      const r = formatValueRich(clean);
+      return r ? r.latex : '?';
+    };
+    const rowStrs = [];
+    for (let i = 0; i < 3; i++) {
+      const cells = [];
+      for (let j = 0; j < 3; j++) {
+        const sub = [];
+        for (let r = 0; r < 3; r++) {
+          if (r === i) continue;
+          const subRow = [];
+          for (let c = 0; c < 3; c++) {
+            if (c !== j) subRow.push(fmt(m.rows[r][c]));
+          }
+          sub.push(subRow.join(' & '));
+        }
+        const sign = (i + j) % 2 === 0 ? '+' : '-';
+        cells.push(`${sign}\\begin{vmatrix} ${sub.join(' \\\\ ')} \\end{vmatrix}`);
+      }
+      rowStrs.push(cells.join(' & '));
+    }
+    return `\\begin{pmatrix} ${rowStrs.join(' \\\\ ')} \\end{pmatrix}`;
+  }
+
+  function isMatrixTransposeExponent(node) {
+    return Boolean(node && node.type === 'Var' && (node.key === 'T' || node.key === 't' || node.key === '__trans'));
+  }
+
+  function isMatrixAdjExponent(node) {
+    if (!node) return false;
+    if (node.type === 'Var' && (node.key === '__adj' || node.key === 'adj')) return true;
+    if (
+      node.type === 'Binary' &&
+      node.op === '*' &&
+      node.left && node.left.type === 'Binary' && node.left.op === '*' &&
+      node.left.left && node.left.left.type === 'Var' && (node.left.left.key === 'a' || node.left.left.key === 'A') &&
+      node.left.right && node.left.right.type === 'Var' && node.left.right.key === 'd' &&
+      node.right && node.right.type === 'Var' && node.right.key === 'j'
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   function formatAugmentedMatrixLatex(aug, n) {
     const spec = `${'c'.repeat(n)}|${'c'.repeat(n)}`;
     const rowsLatex = aug.map(row =>
@@ -3038,10 +3113,14 @@
       }
 
       case 'Binary': {
-        // Suport especial A^T / A^t per transposada de matriu
-        if (ast.op === '^' && ast.right && ast.right.type === 'Var' && (ast.right.key === 'T' || ast.right.key === 't')) {
+        // Suport especial A^T / A^t / A^{\text{transposada}} i A^{\text{adj}} / A^{adj} per a matrius
+        if (ast.op === '^' && isMatrixTransposeExponent(ast.right)) {
           const baseObj = evalAst(ast.left, env, depth + 1);
           if (isMatrixVal(baseObj)) return matTranspose(baseObj);
+        }
+        if (ast.op === '^' && isMatrixAdjExponent(ast.right)) {
+          const baseObj = evalAst(ast.left, env, depth + 1);
+          if (isMatrixVal(baseObj)) return matCofactor(baseObj) || NaN;
         }
 
         const l = evalAst(ast.left, env, depth + 1);
@@ -3178,6 +3257,7 @@
         if ((ast.name === 'rang' || ast.name === 'rank') && isMatrixVal(first)) return matRank(first);
         if (ast.name === 'inv' && isMatrixVal(first)) return matInverse(first) || NaN;
         if ((ast.name === 'adj' || ast.name === 'cof') && isMatrixVal(first)) return matCofactor(first) || NaN;
+        if (ast.name === 'op' && isMatrixVal(first)) return makeMatrix(first.rows.map(r => r.map(c => (c === 0 ? 0 : -c))));
         if (ast.name === 'trans' && isMatrixVal(first)) return matTranspose(first);
         if (ast.name === 'angle' && argVals.length === 2) {
           const va = asVectorArray(argVals[0]);
@@ -5363,6 +5443,9 @@
         const cof = (isSquare && rows >= 2 && rows <= 4)
           ? matCofactor(objVal)
           : null;
+        const cofMinorsLatex = (isSquare && rows === 3)
+          ? matCofactorMinorsLatex(objVal)
+          : null;
         const gaussSteps = (isSquare && Number.isFinite(det) && Math.abs(det) > 1e-10 && rows >= 2 && rows <= 3)
           ? matGaussInverseSteps(objVal)
           : null;
@@ -5374,6 +5457,7 @@
           traceFormatted: Number.isFinite(trace) ? formatValueRich(trace) : null,
           inverseLatex: inv ? formatObjectLatex(inv) : null,
           cofactorLatex: cof ? formatObjectLatex(cof) : null,
+          cofactorMinorsLatex: cofMinorsLatex,
           gaussSteps
         };
       }
@@ -5624,8 +5708,9 @@
       }
     }
 
-    // Neteja la 'T' / 't' de transposició matricial (ex: A^T) del Tauler si només s'ha usat com a exponent d'una matriu
-    if (varRegistry.has('T') || varRegistry.has('t')) {
+    // Neteja exponents matricials (T, t, __trans, __adj, adj, a/d/j) del Tauler si només s'han usat com a exponent d'una matriu
+    const matrixExpCandidateKeys = ['T', 't', '__trans', '__adj', 'adj', 'a', 'A', 'd', 'j'];
+    if (matrixExpCandidateKeys.some(k => varRegistry.has(k))) {
       const regularVarsUsed = new Set();
       const transposeExpVarsUsed = new Set();
       const envNow = makeEnv(null);
@@ -5635,13 +5720,17 @@
         if (
           node.type === 'Binary' &&
           node.op === '^' &&
-          node.right &&
-          node.right.type === 'Var' &&
-          (node.right.key === 'T' || node.right.key === 't')
+          (isMatrixTransposeExponent(node.right) || isMatrixAdjExponent(node.right))
         ) {
           const baseVal = evalAst(node.left, envNow);
           if (isMatrixVal(baseVal)) {
-            transposeExpVarsUsed.add(node.right.key);
+            if (node.right.type === 'Var') {
+              transposeExpVarsUsed.add(node.right.key);
+            } else {
+              transposeExpVarsUsed.add(node.right.left.left.key);
+              transposeExpVarsUsed.add('d');
+              transposeExpVarsUsed.add('j');
+            }
             scanTransposeAst(node.left, depth + 1);
             return;
           }
@@ -5678,7 +5767,7 @@
       }
       for (const info of rowEvaluations.values()) scanTransposeAst(info.ast);
 
-      for (const tKey of ['T', 't']) {
+      for (const tKey of matrixExpCandidateKeys) {
         const entry = varRegistry.get(tKey);
         if (entry && entry.status === 'unknown' && transposeExpVarsUsed.has(tKey) && !regularVarsUsed.has(tKey)) {
           varRegistry.delete(tKey);

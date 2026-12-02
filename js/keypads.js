@@ -220,6 +220,16 @@
               title: 'Matriu rectangular 3×2'
             },
             {
+              labelLatex: '\\begin{pmatrix} a & b & c \\end{pmatrix}',
+              insert: '\\begin{pmatrix} #0 & #? & #? \\end{pmatrix}',
+              title: 'Matriu fila 1×3'
+            },
+            {
+              labelLatex: '\\begin{pmatrix} a \\\\ b \\\\ c \\end{pmatrix}',
+              insert: '\\begin{pmatrix} #0 \\\\ #? \\\\ #? \\end{pmatrix}',
+              title: 'Matriu columna 3×1'
+            },
+            {
               labelLatex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}',
               insert: '\\begin{bmatrix} #0 & #? \\\\ #? & #? \\end{bmatrix}',
               title: 'Matriu 2×2 amb claudàtors'
@@ -238,11 +248,16 @@
             { labelText: '+ Columna', cmd: 'addColumnAfter', title: 'Afegeix columna a la matriu actual' },
             { labelLatex: 'A^{-1}', insert: '#0^{-1}', title: 'Matriu inversa' },
             { labelLatex: 'A^t', insert: '#0^{t}', title: 'Matriu transposada (A^t o A^T)' },
+            { labelLatex: 'A^{\\text{adj}}', insert: '#0^{\\text{adj}}', title: 'Matriu adjunta (notació superíndex A^adj)' },
             { labelLatex: '\\operatorname{Adj}(A)', insert: '\\operatorname{Adj}\\left(#0\\right)', title: 'Matriu adjunta / de cofactors Adj(A)' },
+            { labelLatex: '\\operatorname{Op}(A)', insert: '\\operatorname{Op}\\left(#0\\right)', title: 'Matriu oposada Op(A) = -A' },
             { labelLatex: '|A|', insert: '\\left|#0\\right|', title: 'Determinant de matriu |A|' },
             { labelLatex: '\\det(A)', insert: '\\det\\left(#0\\right)', title: 'Determinant de matriu' },
             { labelLatex: '\\operatorname{tr}(A)', insert: '\\operatorname{tr}\\left(#0\\right)', title: 'Traça d\'una matriu' },
-            { labelLatex: '\\operatorname{rang}(A)', insert: '\\operatorname{rang}\\left(#0\\right)', title: 'Rang d\'una matriu' }
+            { labelLatex: '\\operatorname{rang}(A)', insert: '\\operatorname{rang}\\left(#0\\right)', title: 'Rang d\'una matriu' },
+            { labelLatex: '\\cdots', insert: '\\cdots ', title: 'Punts suspensius horitzontals (matrius genèriques)' },
+            { labelLatex: '\\vdots', insert: '\\vdots ', title: 'Punts suspensius verticals (matrius genèriques)' },
+            { labelLatex: '\\ddots', insert: '\\ddots ', title: 'Punts suspensius diagonals (matrius genèriques)' }
           ]
         },
         {
@@ -508,6 +523,8 @@
     '<->': '\\leftrightarrow',
     'adj': '\\operatorname{Adj}\\left(#?\\right)',
     'Adj': '\\operatorname{Adj}\\left(#?\\right)',
+    'op': '\\operatorname{Op}\\left(#?\\right)',
+    'Op': '\\operatorname{Op}\\left(#?\\right)',
     '+-': '\\pm',
     '-+': '\\mp',
     '!=': '\\neq',
@@ -900,6 +917,53 @@
         {
           kind: 'math',
           latex: '\\alpha = 2,8 \\qquad x_w = 16 \\qquad F_w(x_w) = 0,9 = 1 - e^{-(x_w/\\beta)^{\\alpha}} \\qquad E_w = \\beta \\cdot \\Gamma\\left(1 + \\frac{1}{\\alpha}\\right)'
+        }
+      ]
+    },
+
+    {
+      type: 'section',
+      title: 'Pas 10 — Matrius completes per a Classe: Adjunta, Menors, Gauss-Jordan i Equacions Matricials'
+    },
+    {
+      type: 'apartat',
+      label: 'Apartat 10a — Oposada, transposada, inversa per adjunta (Adj / A^adj) i passos de Gauss',
+      accent: 'blue',
+      items: [
+        {
+          kind: 'text',
+          text: 'A la pestanya **«Àlgebra i Geometria»** tens plantilles de matrius rectangulars (**2×3**, **3×2**, fila **1×3**, columna **3×1**), punts suspensius (**⋯, ⋮, ⋱**), matriu oposada **Op(A)**, determinant **|A|**, adjunta (**Adj(A)** o **A^adj**) i el bloc de **Mètode de Gauss** amb matrius ampliades **(A | I)** i fletxes d\'operacions de files («<-» i «<->»).\n\nAl **Tauler de Variables** de la dreta, clica **«Adj(M)»** (amb opció **«+ Menors»** en matrius 3×3) o **«Passos Gauss»** per desplegar el procediment pas a pas i inserir-lo directament a la pissarra!'
+        },
+        {
+          kind: 'math',
+          latex: 'M = \\begin{pmatrix} 2 & -1 & 0 \\\\ 3 & 1 & 1 \\\\ 0 & -1 & -5 \\end{pmatrix}, \\qquad O_M = \\operatorname{Op}(M), \\qquad d_M = \\left|M\\right|'
+        },
+        {
+          kind: 'math',
+          latex: 'M_{\\text{inv}} = \\frac{1}{\\left|M\\right|} \\cdot \\left(M^{\\text{adj}}\\right)^t'
+        },
+        {
+          kind: 'math',
+          latex: '\\left(\\begin{array}{cc|cc} 1 & 5 & 1 & 0 \\\\ -1 & -6 & 0 & 1 \\end{array}\\right) \\xrightarrow{F_2 \\leftarrow F_2 + F_1} \\left(\\begin{array}{cc|cc} 1 & 5 & 1 & 0 \\\\ 0 & -1 & 1 & 1 \\end{array}\\right)'
+        }
+      ]
+    },
+    {
+      type: 'apartat',
+      label: 'Apartat 10b — Equacions matricials amb paràmetres (resolució automàtica)',
+      accent: 'green',
+      items: [
+        {
+          kind: 'text',
+          text: 'També pots definir matrius amb incògnites i plantejar una **equació matricial** com **B · C = A**: Aritmètic expandeix automàticament el producte cel·la a cel·la, resol el sistema d\'equacions i troba **a = −5, b = 2, c = 6**!'
+        },
+        {
+          kind: 'math',
+          latex: 'A_p = \\begin{pmatrix} c & 8 \\\\ 1 & b+c \\end{pmatrix}, \\qquad B_p = \\begin{pmatrix} 1 & 2 & 3 \\\\ 2 & a+c & 4 \\end{pmatrix}, \\qquad C_p = \\begin{pmatrix} a+2 & 1 \\\\ 3 & 2 \\\\ 1 & 1 \\end{pmatrix}'
+        },
+        {
+          kind: 'math',
+          latex: 'B_p \\cdot C_p = A_p'
         }
       ]
     }

@@ -641,7 +641,7 @@
     };
   }
 
-  const TOUR_VERSION = 8;
+  const TOUR_VERSION = 9;
 
   function migrateLegacyStarterTitles(notebooks) {
     let changed = false;
@@ -3039,6 +3039,21 @@
           head.className = 'var-matrix-drawer-head';
           const titleSpan = document.createElement('span');
           titleSpan.textContent = 'Matriu adjunta (cofactors)';
+          const btnGroup = document.createElement('div');
+          btnGroup.className = 'var-matrix-drawer-actions';
+          if (v.matrixMeta.cofactorMinorsLatex) {
+            const insertMinorsBtn = document.createElement('button');
+            insertMinorsBtn.type = 'button';
+            insertMinorsBtn.className = 'var-matrix-insert-btn';
+            insertMinorsBtn.textContent = '+ Menors';
+            insertMinorsBtn.title = 'Insereix la matriu adjunta desenvolupada amb menors 2×2 i signes (+/−)';
+            insertMinorsBtn.addEventListener('click', () => {
+              insertMathLinesIntoBoard([
+                `${v.latex}^{\\text{adj}} = ${v.matrixMeta.cofactorMinorsLatex} = ${v.matrixMeta.cofactorLatex}`
+              ]);
+            });
+            btnGroup.appendChild(insertMinorsBtn);
+          }
           const insertAdjBtn = document.createElement('button');
           insertAdjBtn.type = 'button';
           insertAdjBtn.className = 'var-matrix-insert-btn';
@@ -3047,8 +3062,9 @@
           insertAdjBtn.addEventListener('click', () => {
             insertMathLinesIntoBoard([`\\operatorname{Adj}(${v.latex}) = ${v.matrixMeta.cofactorLatex}`]);
           });
+          btnGroup.appendChild(insertAdjBtn);
           head.appendChild(titleSpan);
-          head.appendChild(insertAdjBtn);
+          head.appendChild(btnGroup);
 
           const adjBody = document.createElement('div');
           adjBody.className = 'var-gauss-mat';
