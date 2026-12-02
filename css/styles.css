@@ -2116,6 +2116,89 @@ math-field.equation-field::part(content) {
   overflow-x: auto;
   color: var(--text-secondary);
 }
+.var-matrix-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.var-matrix-tool-btn {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.var-matrix-tool-btn:hover {
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+.var-matrix-tool-btn.active {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--active-btn-fg, #ffffff);
+}
+.var-matrix-drawer {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-x: auto;
+}
+.var-matrix-drawer[hidden] {
+  display: none;
+}
+.var-matrix-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.var-matrix-insert-btn {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--accent-blue);
+  background: transparent;
+  color: var(--accent-blue);
+  cursor: pointer;
+}
+.var-matrix-insert-btn:hover {
+  background: var(--accent-blue);
+  color: var(--active-btn-fg, #ffffff);
+}
+.var-gauss-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border-subtle);
+}
+.var-gauss-step:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+.var-gauss-op {
+  font-size: 11px;
+  color: var(--accent-blue);
+}
+.var-gauss-mat {
+  font-size: 12px;
+  overflow-x: auto;
+  color: var(--text-primary);
+}
 .var-reason-note {
   font-size: 11px;
   color: var(--accent-red);

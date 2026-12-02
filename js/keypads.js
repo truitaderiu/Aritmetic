@@ -210,6 +210,16 @@
               title: 'Matriu 3×3'
             },
             {
+              labelLatex: '\\begin{pmatrix} a & b & c \\\\ d & e & f \\end{pmatrix}',
+              insert: '\\begin{pmatrix} #0 & #? & #? \\\\ #? & #? & #? \\end{pmatrix}',
+              title: 'Matriu rectangular 2×3'
+            },
+            {
+              labelLatex: '\\begin{pmatrix} a & b \\\\ c & d \\\\ e & f \\end{pmatrix}',
+              insert: '\\begin{pmatrix} #0 & #? \\\\ #? & #? \\\\ #? & #? \\end{pmatrix}',
+              title: 'Matriu rectangular 3×2'
+            },
+            {
               labelLatex: '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}',
               insert: '\\begin{bmatrix} #0 & #? \\\\ #? & #? \\end{bmatrix}',
               title: 'Matriu 2×2 amb claudàtors'
@@ -227,10 +237,58 @@
             { labelText: '+ Fila mat.', cmd: 'addRowAfter', title: 'Afegeix fila a la matriu o sistema actual' },
             { labelText: '+ Columna', cmd: 'addColumnAfter', title: 'Afegeix columna a la matriu actual' },
             { labelLatex: 'A^{-1}', insert: '#0^{-1}', title: 'Matriu inversa' },
-            { labelLatex: 'A^T', insert: '#0^{T}', title: 'Matriu transposada' },
+            { labelLatex: 'A^t', insert: '#0^{t}', title: 'Matriu transposada (A^t o A^T)' },
+            { labelLatex: '\\operatorname{Adj}(A)', insert: '\\operatorname{Adj}\\left(#0\\right)', title: 'Matriu adjunta / de cofactors Adj(A)' },
+            { labelLatex: '|A|', insert: '\\left|#0\\right|', title: 'Determinant de matriu |A|' },
             { labelLatex: '\\det(A)', insert: '\\det\\left(#0\\right)', title: 'Determinant de matriu' },
             { labelLatex: '\\operatorname{tr}(A)', insert: '\\operatorname{tr}\\left(#0\\right)', title: 'Traça d\'una matriu' },
             { labelLatex: '\\operatorname{rang}(A)', insert: '\\operatorname{rang}\\left(#0\\right)', title: 'Rang d\'una matriu' }
+          ]
+        },
+        {
+          title: 'Mètode de Gauss i Operacions de Files',
+          cols: 4,
+          items: [
+            {
+              labelLatex: '(A\\mid I_2)',
+              insert: '\\left(\\begin{array}{cc|cc} #0 & #? & 1 & 0 \\\\ #? & #? & 0 & 1 \\end{array}\\right)',
+              title: 'Matriu ampliada (A | I_2) per calcular la inversa per Gauss'
+            },
+            {
+              labelLatex: '(A\\mid I_3)',
+              insert: '\\left(\\begin{array}{ccc|ccc} #0 & #? & #? & 1 & 0 & 0 \\\\ #? & #? & #? & 0 & 1 & 0 \\\\ #? & #? & #? & 0 & 0 & 1 \\end{array}\\right)',
+              title: 'Matriu ampliada (A | I_3) per calcular la inversa per Gauss'
+            },
+            {
+              labelLatex: '(A\\mid b)_2',
+              insert: '\\left(\\begin{array}{cc|c} #0 & #? & #? \\\\ #? & #? & #? \\end{array}\\right)',
+              title: 'Matriu ampliada de sistema 2×2'
+            },
+            {
+              labelLatex: '(A\\mid b)_3',
+              insert: '\\left(\\begin{array}{ccc|c} #0 & #? & #? & #? \\\\ #? & #? & #? & #? \\\\ #? & #? & #? & #? \\end{array}\\right)',
+              title: 'Matriu ampliada de sistema 3×3'
+            },
+            {
+              labelLatex: '\\xrightarrow{F_i\'}',
+              insert: '\\xrightarrow{#0} ',
+              title: 'Fletxa d\'operació elemental de Gauss'
+            },
+            {
+              labelLatex: 'F_i\\leftarrow',
+              insert: 'F_{#0} \\leftarrow ',
+              title: 'Substitució de fila (drecera: <-)'
+            },
+            {
+              labelLatex: 'F_i\\leftrightarrow F_j',
+              insert: 'F_{#0} \\leftrightarrow F_{#?}',
+              title: 'Intercanvi de files (drecera: <->)'
+            },
+            {
+              labelLatex: '\\sim',
+              insert: '\\sim ',
+              title: 'Matrius equivalents per files'
+            }
           ]
         },
         {
@@ -446,6 +504,10 @@
     '->': '\\rightarrow',
     '=>': '\\Rightarrow',
     '<=>': '\\Leftrightarrow',
+    '<-': '\\leftarrow',
+    '<->': '\\leftrightarrow',
+    'adj': '\\operatorname{Adj}\\left(#?\\right)',
+    'Adj': '\\operatorname{Adj}\\left(#?\\right)',
     '+-': '\\pm',
     '-+': '\\mp',
     '!=': '\\neq',

@@ -44,7 +44,7 @@
     'arcsin', 'arccos', 'arctan', 'asin', 'acos', 'atan',
     'sinh', 'cosh', 'tanh',
     'ln', 'log', 'lg', 'exp', 'sqrt', 'abs', 'sgn',
-    'det', 'tr', 'trace', 'rang', 'rank', 'inv', 'trans',
+    'det', 'tr', 'trace', 'rang', 'rank', 'inv', 'trans', 'adj', 'Adj', 'cof',
     'angle', 'proj', 'mcd', 'gcd', 'mcm', 'lcm'
   ]);
 
@@ -1162,7 +1162,7 @@
               tokens.push({ type: 'PIPE', lower: scripts.lower, upper: scripts.upper });
               i = scripts.end;
             } else {
-              tokens.push({ type: 'PIPE' });
+              tokens.push({ type: 'ABS_CLOSE' });
               i++;
             }
             continue;
@@ -1253,9 +1253,11 @@
           if (br) {
             i = br.end;
             const opName = br.content.trim();
-            if (BUILTIN_FUNCS.has(opName)) {
+            const opLower = opName.toLowerCase();
+            if (BUILTIN_FUNCS.has(opName) || BUILTIN_FUNCS.has(opLower)) {
+              const fnName = opLower;
               let base = null;
-              if (opName === 'log' || opName === 'proj') {
+              if (fnName === 'log' || fnName === 'proj') {
                 let k = i;
                 while (k < s.length && s[k] === ' ') k++;
                 if (s[k] === '_') {
@@ -1266,7 +1268,7 @@
                   else if (k < s.length && /[a-zA-Z0-9]/.test(s[k])) { base = s[k]; i = k + 1; }
                 }
               }
-              tokens.push({ type: 'FUNC', name: opName, base });
+              tokens.push({ type: 'FUNC', name: fnName, base });
             } else if (opName === 'sen') {
               tokens.push({ type: 'FUNC', name: 'sin' });
             } else if (opName === 'traça') {
@@ -2484,6 +2486,145 @@
     return makeMatrix(invRows);
   }
 
+  /**
+   * Matriu adjunta / de cofactors Adj(A): entrada (i, j) = (-1)^(i+j) * det(M_ij).
+   */
+  function matCofactor(m) {
+    const n = m.rows.length;
+    if (n === 0 || m.rows[0].length !== n) return null;
+    if (n === 1) return makeMatrix([[1]]);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) {
+        const sub = [];
+        for (let r = 0; r < n; r++) {
+          if (r === i) continue;
+          const subRow = [];
+          for (let c = 0; c < n; c++) {
+            if (c !== j) subRow.push(m.rows[r][c]);
+          }
+          sub.push(subRow);
+        }
+        const minorDet = matDeterminant(makeMatrix(sub));
+        const val = ((i + j) % 2 === 0 ? 1 : -1) * minorDet;
+        row.push(Math.abs(val) < 1e-12 ? 0 : val);
+      }
+      out.push(row);
+    }
+    return makeMatrix(out);
+  }
+
+  function formatAugmentedMatrixLatex(aug, n) {
+    const spec = `${'c'.repeat(n)}|${'c'.repeat(n)}`;
+    const rowsLatex = aug.map(row =>
+      row.map(c => {
+        const clean = Math.abs(c) < 1e-12 ? 0 : c;
+        const r = formatValueRich(clean);
+        return r ? r.latex : '?';
+      }).join(' & ')
+    ).join(' \\\\ ');
+    return `\\left(\\begin{array}{${spec}} ${rowsLatex} \\end{array}\\right)`;
+  }
+
+  function formatRowOpLatex(targetRow, factor, srcRow) {
+    const sign = factor > 0 ? '-' : '+';
+    const absF = Math.abs(factor);
+    if (Math.abs(absF - 1) < 1e-9) {
+      return `F_{${targetRow + 1}} \\leftarrow F_{${targetRow + 1}} ${sign} F_{${srcRow + 1}}`;
+    }
+    const fRich = formatValueRich(absF);
+    const fStr = fRich ? fRich.latex : '?';
+    return `F_{${targetRow + 1}} \\leftarrow F_{${targetRow + 1}} ${sign} ${fStr} F_{${srcRow + 1}}`;
+  }
+
+  /**
+   * Genera els passos pedagògics de Gauss-Jordan (A | I) -> (I | A^-1) per a matrius invertibles 2x2 i 3x3.
+   */
+  function matGaussInverseSteps(m) {
+    const n = m.rows.length;
+    if (n < 2 || n > 3 || m.rows[0].length !== n) return null;
+    const aug = m.rows.map((r, i) => {
+      const idRow = new Array(n).fill(0);
+      idRow[i] = 1;
+      return [...r, ...idRow];
+    });
+    const steps = [{ opLatex: '', matrixLatex: formatAugmentedMatrixLatex(aug, n) }];
+
+    for (let col = 0; col < n; col++) {
+      if (Math.abs(aug[col][col]) < 1e-11) {
+        let pivot = -1;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(Math.abs(aug[r][col]) - 1) < 1e-9) { pivot = r; break; }
+        }
+        if (pivot === -1) {
+          let bestVal = 0;
+          for (let r = col + 1; r < n; r++) {
+            if (Math.abs(aug[r][col]) > bestVal) {
+              bestVal = Math.abs(aug[r][col]);
+              pivot = r;
+            }
+          }
+        }
+        if (pivot === -1 || Math.abs(aug[pivot][col]) < 1e-11) return null;
+        [aug[col], aug[pivot]] = [aug[pivot], aug[col]];
+        steps.push({
+          opLatex: `F_{${col + 1}} \\leftrightarrow F_{${pivot + 1}}`,
+          matrixLatex: formatAugmentedMatrixLatex(aug, n)
+        });
+      }
+
+      const pVal = aug[col][col];
+      if (Math.abs(pVal - 1) > 1e-10) {
+        const sFactor = 1 / pVal;
+        let opLatex;
+        if (Math.abs(pVal + 1) < 1e-10) {
+          opLatex = `F_{${col + 1}} \\leftarrow -F_{${col + 1}}`;
+        } else {
+          const fRich = formatValueRich(sFactor);
+          opLatex = `F_{${col + 1}} \\leftarrow ${fRich ? fRich.latex : '?'} F_{${col + 1}}`;
+        }
+        for (let j = 0; j < 2 * n; j++) {
+          aug[col][j] /= pVal;
+          if (Math.abs(aug[col][j]) < 1e-12) aug[col][j] = 0;
+        }
+        steps.push({ opLatex, matrixLatex: formatAugmentedMatrixLatex(aug, n) });
+      }
+
+      for (let r = col + 1; r < n; r++) {
+        if (Math.abs(aug[r][col]) > 1e-12) {
+          const factor = aug[r][col];
+          for (let j = 0; j < 2 * n; j++) {
+            aug[r][j] -= factor * aug[col][j];
+            if (Math.abs(aug[r][j]) < 1e-12) aug[r][j] = 0;
+          }
+          steps.push({
+            opLatex: formatRowOpLatex(r, factor, col),
+            matrixLatex: formatAugmentedMatrixLatex(aug, n)
+          });
+        }
+      }
+    }
+
+    for (let col = n - 1; col >= 1; col--) {
+      for (let r = col - 1; r >= 0; r--) {
+        if (Math.abs(aug[r][col]) > 1e-12) {
+          const factor = aug[r][col];
+          for (let j = 0; j < 2 * n; j++) {
+            aug[r][j] -= factor * aug[col][j];
+            if (Math.abs(aug[r][j]) < 1e-12) aug[r][j] = 0;
+          }
+          steps.push({
+            opLatex: formatRowOpLatex(r, factor, col),
+            matrixLatex: formatAugmentedMatrixLatex(aug, n)
+          });
+        }
+      }
+    }
+
+    return steps;
+  }
+
   function matMulMatrices(A, B) {
     const m = A.rows.length, n = A.rows[0].length;
     const bn = B.rows.length, p = B.rows[0].length;
@@ -3036,6 +3177,7 @@
         if ((ast.name === 'tr' || ast.name === 'trace') && isMatrixVal(first)) return matTrace(first);
         if ((ast.name === 'rang' || ast.name === 'rank') && isMatrixVal(first)) return matRank(first);
         if (ast.name === 'inv' && isMatrixVal(first)) return matInverse(first) || NaN;
+        if ((ast.name === 'adj' || ast.name === 'cof') && isMatrixVal(first)) return matCofactor(first) || NaN;
         if (ast.name === 'trans' && isMatrixVal(first)) return matTranspose(first);
         if (ast.name === 'angle' && argVals.length === 2) {
           const va = asVectorArray(argVals[0]);
@@ -5003,6 +5145,77 @@
     });
 
     // PAS 3: Resolució iterativa de punt fix combinant assignacions, objectes vector/matriu, overrides i sistemes!
+    /**
+     * Avalua simbòlicament una expressió matricial amb cel·les AST (per expandir equacions paramètriques tipus B*C = A).
+     */
+    const evalSymbolicMatrixAst = (ast, symMatMap, depth = 0) => {
+      if (!ast || depth > 20) return null;
+      if (ast.type === 'Matrix') return ast.rows;
+      if (ast.type === 'Var') return symMatMap.get(ast.key) || null;
+      if (ast.type === 'Unary' && (ast.op === '-' || ast.op === '+')) {
+        const inner = evalSymbolicMatrixAst(ast.arg, symMatMap, depth + 1);
+        if (!inner) return null;
+        return inner.map(row => row.map(cell => ({ type: 'Unary', op: ast.op, arg: cell })));
+      }
+      if (ast.type === 'Binary') {
+        if (ast.op === '^' && ast.right && ast.right.type === 'Var' && (ast.right.key === 'T' || ast.right.key === 't')) {
+          const baseM = evalSymbolicMatrixAst(ast.left, symMatMap, depth + 1);
+          if (!baseM) return null;
+          const rCount = baseM.length;
+          const cCount = baseM[0] ? baseM[0].length : 0;
+          const out = [];
+          for (let j = 0; j < cCount; j++) {
+            const row = [];
+            for (let i = 0; i < rCount; i++) row.push(baseM[i][j]);
+            out.push(row);
+          }
+          return out;
+        }
+        if (ast.op === '+' || ast.op === '-') {
+          const lm = evalSymbolicMatrixAst(ast.left, symMatMap, depth + 1);
+          const rm = evalSymbolicMatrixAst(ast.right, symMatMap, depth + 1);
+          if (!lm || !rm || lm.length !== rm.length || !lm[0] || !rm[0] || lm[0].length !== rm[0].length) return null;
+          return lm.map((row, i) => row.map((cell, j) => ({ type: 'Binary', op: ast.op, left: cell, right: rm[i][j] })));
+        }
+        if (ast.op === '*') {
+          const lm = evalSymbolicMatrixAst(ast.left, symMatMap, depth + 1);
+          const rm = evalSymbolicMatrixAst(ast.right, symMatMap, depth + 1);
+          if (lm && rm) {
+            const mRows = lm.length;
+            const nCols = lm[0] ? lm[0].length : 0;
+            const bRows = rm.length;
+            const pCols = rm[0] ? rm[0].length : 0;
+            if (nCols === 0 || nCols !== bRows || pCols === 0) return null;
+            const out = [];
+            for (let i = 0; i < mRows; i++) {
+              const row = [];
+              for (let j = 0; j < pCols; j++) {
+                let acc = { type: 'Binary', op: '*', left: lm[i][0], right: rm[0][j] };
+                for (let k = 1; k < nCols; k++) {
+                  acc = {
+                    type: 'Binary',
+                    op: '+',
+                    left: acc,
+                    right: { type: 'Binary', op: '*', left: lm[i][k], right: rm[k][j] }
+                  };
+                }
+                row.push(acc);
+              }
+              out.push(row);
+            }
+            return out;
+          }
+          if (lm && !rm) {
+            return lm.map(row => row.map(cell => ({ type: 'Binary', op: '*', left: cell, right: ast.right })));
+          }
+          if (!lm && rm) {
+            return rm.map(row => row.map(cell => ({ type: 'Binary', op: '*', left: ast.left, right: cell })));
+          }
+        }
+      }
+      return null;
+    };
+
     const solvedVars = new Map();
     const solvedObjects = new Map();
     const varAsts = new Map();
@@ -5024,10 +5237,88 @@
       }
     }
 
-    // Si hi ha múltiples assignacions a la mateixa variable en el mateix bloc, l'última preval
-    const latestAssignmentByVar = new Map();
+    // Expandeix equacions matricials simbòliques (ex: B*C = A) en equacions escalars cel·la a cel·la
+    const symMatMap = new Map();
+    const matrixEquationsToExpand = [];
+    const filteredAssignments = [];
+
     for (const asg of assignments) {
       if (overrides[asg.varKey] !== undefined && overrides[asg.varKey] !== null && overrides[asg.varKey] !== '') continue;
+      if (!symMatMap.has(asg.varKey)) {
+        const m = evalSymbolicMatrixAst(asg.rhsAst, symMatMap);
+        if (m) symMatMap.set(asg.varKey, m);
+        filteredAssignments.push(asg);
+      } else {
+        const mPrev = symMatMap.get(asg.varKey);
+        const mNew = evalSymbolicMatrixAst(asg.rhsAst, symMatMap);
+        if (
+          mNew &&
+          mPrev.length === mNew.length &&
+          mPrev[0] && mNew[0] &&
+          mPrev[0].length === mNew[0].length
+        ) {
+          let hasAnyCellVar = false;
+          for (let i = 0; i < mPrev.length && !hasAnyCellVar; i++) {
+            for (let j = 0; j < mPrev[0].length && !hasAnyCellVar; j++) {
+              const f1 = collectFreeVars(mPrev[i][j], new Set(), knownFuncKeys, new Map(), funcRegistry);
+              const f2 = collectFreeVars(mNew[i][j], new Set(), knownFuncKeys, new Map(), funcRegistry);
+              if (f1.size > 0 || f2.size > 0) hasAnyCellVar = true;
+            }
+          }
+          if (hasAnyCellVar) {
+            matrixEquationsToExpand.push({
+              lhs: { type: 'Var', key: asg.varKey, latex: asg.varLatex, derivOrder: 0 },
+              rhs: asg.rhsAst,
+              lineNumber: asg.lineNumber
+            });
+          } else {
+            symMatMap.set(asg.varKey, mNew);
+            filteredAssignments.push(asg);
+          }
+        } else {
+          filteredAssignments.push(asg);
+        }
+      }
+    }
+
+    const remainingGeneralEquations = [];
+    for (const eq of generalEquations) {
+      const m1 = evalSymbolicMatrixAst(eq.lhs, symMatMap);
+      const m2 = evalSymbolicMatrixAst(eq.rhs, symMatMap);
+      if (m1 && m2 && m1.length === m2.length && m1[0] && m2[0] && m1[0].length === m2[0].length) {
+        matrixEquationsToExpand.push({ lhs: eq.lhs, rhs: eq.rhs, lineNumber: eq.lineNumber });
+      } else {
+        remainingGeneralEquations.push(eq);
+      }
+    }
+    generalEquations.length = 0;
+    generalEquations.push(...remainingGeneralEquations);
+
+    for (const meq of matrixEquationsToExpand) {
+      const m1 = evalSymbolicMatrixAst(meq.lhs, symMatMap);
+      const m2 = evalSymbolicMatrixAst(meq.rhs, symMatMap);
+      if (!m1 || !m2) continue;
+      for (let i = 0; i < m1.length; i++) {
+        for (let j = 0; j < m1[0].length; j++) {
+          const fv1 = collectFreeVars(m1[i][j], new Set(), knownFuncKeys, new Map(), funcRegistry);
+          const fv2 = collectFreeVars(m2[i][j], new Set(), knownFuncKeys, new Map(), funcRegistry);
+          const combinedVars = new Map([...fv1, ...fv2]);
+          if (!explicitEulerAssigned.has('e')) combinedVars.delete('e');
+          if (combinedVars.size > 0) {
+            generalEquations.push({
+              lhs: m1[i][j],
+              rhs: m2[i][j],
+              freeVars: combinedVars,
+              lineNumber: meq.lineNumber
+            });
+          }
+        }
+      }
+    }
+
+    // Si hi ha múltiples assignacions a la mateixa variable en el mateix bloc, l'última preval
+    const latestAssignmentByVar = new Map();
+    for (const asg of filteredAssignments) {
       latestAssignmentByVar.set(asg.varKey, asg);
     }
 
@@ -5069,13 +5360,21 @@
         const inv = (isSquare && Number.isFinite(det) && Math.abs(det) > 1e-10 && rows <= 4)
           ? matInverse(objVal)
           : null;
+        const cof = (isSquare && rows >= 2 && rows <= 4)
+          ? matCofactor(objVal)
+          : null;
+        const gaussSteps = (isSquare && Number.isFinite(det) && Math.abs(det) > 1e-10 && rows >= 2 && rows <= 3)
+          ? matGaussInverseSteps(objVal)
+          : null;
         entry.matrixMeta = {
           rows,
           cols,
           rank,
           detFormatted: Number.isFinite(det) ? formatValueRich(det) : null,
           traceFormatted: Number.isFinite(trace) ? formatValueRich(trace) : null,
-          inverseLatex: inv ? formatObjectLatex(inv) : null
+          inverseLatex: inv ? formatObjectLatex(inv) : null,
+          cofactorLatex: cof ? formatObjectLatex(cof) : null,
+          gaussSteps
         };
       }
     };

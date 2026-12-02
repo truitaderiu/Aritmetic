@@ -1383,6 +1383,7 @@
             ...mf.keybindings.filter(kb =>
               kb.key !== '[Tab]' &&
               kb.key !== 'shift+[Tab]' &&
+              !/^(?:shift\+)?\[IntlBackslash\]$/.test(kb.key || '') &&
               !/^alt\+(?:shift\+)?\[(?:Backslash|BracketLeft|BracketRight|Quote)\]$/.test(kb.key || '')
             )
           ];
@@ -2441,6 +2442,68 @@
     requestAnimationFrame(() => focusItemById(newItem.id, 'end'));
   }
 
+  /**
+   * Insereix una o diverses línies d'equació LaTeX dins l'apartat actiu (o l'últim de la pàgina).
+   */
+  function insertMathLinesIntoBoard(latexLines) {
+    const cleanLines = (Array.isArray(latexLines) ? latexLines : []).filter(l => typeof l === 'string' && l.trim());
+    if (cleanLines.length === 0) return;
+    const page = getActivePage();
+    if (!page) return;
+
+    let block = page.blocks.find(b => b.id === state.activeBlockId && b.type === 'apartat');
+    if (!block) {
+      const apartats = page.blocks.filter(b => b.type === 'apartat');
+      block = apartats[apartats.length - 1] || null;
+    }
+    if (!block) {
+      block = createEmptyApartat('math');
+      page.blocks.push(block);
+    }
+
+    // Si l'apartat només té una línia buida (o la línia activa és buida), aprofita-la per a la primera línia
+    let insertIdx = block.items.findIndex(it => it.id === state.activeItemId);
+    let lastItemId = null;
+    let startOffset = 0;
+
+    if (
+      insertIdx !== -1 &&
+      block.items[insertIdx].kind === 'math' &&
+      (!block.items[insertIdx].latex || !block.items[insertIdx].latex.trim())
+    ) {
+      block.items[insertIdx].latex = cleanLines[0];
+      lastItemId = block.items[insertIdx].id;
+      startOffset = 1;
+    } else if (
+      block.items.length === 1 &&
+      block.items[0].kind === 'math' &&
+      (!block.items[0].latex || !block.items[0].latex.trim())
+    ) {
+      block.items[0].latex = cleanLines[0];
+      insertIdx = 0;
+      lastItemId = block.items[0].id;
+      startOffset = 1;
+    } else if (insertIdx === -1) {
+      insertIdx = block.items.length - 1;
+    }
+
+    for (let i = startOffset; i < cleanLines.length; i++) {
+      const newItem = { id: uid('it'), kind: 'math', latex: cleanLines[i] };
+      insertIdx++;
+      block.items.splice(insertIdx, 0, newItem);
+      lastItemId = newItem.id;
+    }
+
+    state.activeBlockId = block.id;
+    if (lastItemId) state.activeItemId = lastItemId;
+    saveState();
+    renderBoardBlocks();
+    scheduleAnalysis();
+    if (lastItemId) {
+      requestAnimationFrame(() => focusItemById(lastItemId, 'end'));
+    }
+  }
+
   function insertNewApartatAfter(afterBlockId, firstItemKind = 'math') {
     const page = getActivePage();
     const newAp = createEmptyApartat(firstItemKind);
@@ -2938,6 +3001,130 @@
         invBox.className = 'var-matrix-inv';
         invBox.innerHTML = `<b>Inversa:</b> ${renderLatexStatic(v.matrixMeta.inverseLatex)}`;
         card.appendChild(invBox);
+      }
+
+      if (v.matrixMeta.cofactorLatex || (Array.isArray(v.matrixMeta.gaussSteps) && v.matrixMeta.gaussSteps.length > 0)) {
+        const toolsRow = document.createElement('div');
+        toolsRow.className = 'var-matrix-tools';
+
+        let adjDrawer = null;
+        let gaussDrawer = null;
+        let btnAdj = null;
+        let btnGauss = null;
+
+        const closeOtherDrawers = (keep) => {
+          if (adjDrawer && keep !== 'adj') {
+            adjDrawer.hidden = true;
+            btnAdj?.classList.remove('active');
+          }
+          if (gaussDrawer && keep !== 'gauss') {
+            gaussDrawer.hidden = true;
+            btnGauss?.classList.remove('active');
+          }
+        };
+
+        if (v.matrixMeta.cofactorLatex) {
+          btnAdj = document.createElement('button');
+          btnAdj.type = 'button';
+          btnAdj.className = 'var-matrix-tool-btn';
+          btnAdj.textContent = `Adj(${v.key})`;
+          btnAdj.title = 'Mostra la matriu adjunta / de cofactors per calcular la inversa';
+          toolsRow.appendChild(btnAdj);
+
+          adjDrawer = document.createElement('div');
+          adjDrawer.className = 'var-matrix-drawer';
+          adjDrawer.hidden = true;
+
+          const head = document.createElement('div');
+          head.className = 'var-matrix-drawer-head';
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = 'Matriu adjunta (cofactors)';
+          const insertAdjBtn = document.createElement('button');
+          insertAdjBtn.type = 'button';
+          insertAdjBtn.className = 'var-matrix-insert-btn';
+          insertAdjBtn.textContent = '+ Pissarra';
+          insertAdjBtn.title = 'Insereix aquesta matriu adjunta a l\'apartat actual';
+          insertAdjBtn.addEventListener('click', () => {
+            insertMathLinesIntoBoard([`\\operatorname{Adj}(${v.latex}) = ${v.matrixMeta.cofactorLatex}`]);
+          });
+          head.appendChild(titleSpan);
+          head.appendChild(insertAdjBtn);
+
+          const adjBody = document.createElement('div');
+          adjBody.className = 'var-gauss-mat';
+          adjBody.innerHTML = renderLatexStatic(`\\operatorname{Adj}(${v.latex}) = ${v.matrixMeta.cofactorLatex}`);
+
+          adjDrawer.appendChild(head);
+          adjDrawer.appendChild(adjBody);
+
+          btnAdj.addEventListener('click', () => {
+            const willOpen = adjDrawer.hidden;
+            closeOtherDrawers('adj');
+            adjDrawer.hidden = !willOpen;
+            btnAdj.classList.toggle('active', willOpen);
+          });
+        }
+
+        if (Array.isArray(v.matrixMeta.gaussSteps) && v.matrixMeta.gaussSteps.length > 0) {
+          btnGauss = document.createElement('button');
+          btnGauss.type = 'button';
+          btnGauss.className = 'var-matrix-tool-btn';
+          btnGauss.textContent = 'Passos Gauss';
+          btnGauss.title = 'Mostra pas a pas el càlcul de la inversa pel mètode de Gauss-Jordan';
+          toolsRow.appendChild(btnGauss);
+
+          gaussDrawer = document.createElement('div');
+          gaussDrawer.className = 'var-matrix-drawer';
+          gaussDrawer.hidden = true;
+
+          const head = document.createElement('div');
+          head.className = 'var-matrix-drawer-head';
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = 'Inversa per Gauss-Jordan';
+          const insertGaussBtn = document.createElement('button');
+          insertGaussBtn.type = 'button';
+          insertGaussBtn.className = 'var-matrix-insert-btn';
+          insertGaussBtn.textContent = '+ Pissarra';
+          insertGaussBtn.title = 'Insereix tots els passos de Gauss-Jordan a l\'apartat actual';
+          insertGaussBtn.addEventListener('click', () => {
+            const lines = v.matrixMeta.gaussSteps.map((st, idx) =>
+              (idx === 0 || !st.opLatex)
+                ? st.matrixLatex
+                : `\\xrightarrow{${st.opLatex}} ${st.matrixLatex}`
+            );
+            insertMathLinesIntoBoard(lines);
+          });
+          head.appendChild(titleSpan);
+          head.appendChild(insertGaussBtn);
+          gaussDrawer.appendChild(head);
+
+          for (const st of v.matrixMeta.gaussSteps) {
+            const stepEl = document.createElement('div');
+            stepEl.className = 'var-gauss-step';
+            if (st.opLatex) {
+              const opEl = document.createElement('div');
+              opEl.className = 'var-gauss-op';
+              opEl.innerHTML = renderLatexStatic(`\\xrightarrow{${st.opLatex}}`);
+              stepEl.appendChild(opEl);
+            }
+            const matEl = document.createElement('div');
+            matEl.className = 'var-gauss-mat';
+            matEl.innerHTML = renderLatexStatic(st.matrixLatex);
+            stepEl.appendChild(matEl);
+            gaussDrawer.appendChild(stepEl);
+          }
+
+          btnGauss.addEventListener('click', () => {
+            const willOpen = gaussDrawer.hidden;
+            closeOtherDrawers('gauss');
+            gaussDrawer.hidden = !willOpen;
+            btnGauss.classList.toggle('active', willOpen);
+          });
+        }
+
+        card.appendChild(toolsRow);
+        if (adjDrawer) card.appendChild(adjDrawer);
+        if (gaussDrawer) card.appendChild(gaussDrawer);
       }
     }
 
